@@ -1,0 +1,1316 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta http-equiv="X-UA-Compatible" content="IE=10">
+  <title>Share Folder Migration</title>
+  <HTA:APPLICATION
+    ID="ShareMigrationApp"
+    APPLICATIONNAME="Share Folder Migration"
+    BORDER="thick"
+    BORDERSTYLE="normal"
+    CAPTION="yes"
+    SHOWINTASKBAR="yes"
+    SINGLEINSTANCE="no"
+    SYSMENU="yes"
+    SCROLL="yes"
+    WINDOWSTATE="normal"
+    MAXIMIZEBUTTON="yes"
+    MINIMIZEBUTTON="yes"
+  />
+  <style type="text/css">
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      font-size: 13px;
+      color: #1e1e1e;
+      background: #f3f3f3;
+      height: 100%;
+    }
+    #app { display: flex; flex-direction: column; height: 100%; min-height: 600px; }
+    header {
+      background: #0078d4;
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header .meta { font-size: 12px; opacity: 0.95; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .badge.ok { background: #107c10; color: #fff; }
+    .badge.warn { background: #ffb900; color: #1e1e1e; }
+    .badge.err { background: #d13438; color: #fff; }
+    .btn-relaunch {
+      margin-left: 10px;
+      padding: 4px 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.7);
+      border-radius: 4px;
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      vertical-align: middle;
+    }
+    .btn-relaunch:hover { background: rgba(255,255,255,0.28); }
+
+    .tabs {
+      display: flex;
+      background: #e8e8e8;
+      border-bottom: 1px solid #ccc;
+      padding: 0 8px;
+    }
+    .tab {
+      padding: 10px 16px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      font: inherit;
+      color: #333;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -1px;
+    }
+    .tab:hover { background: #ddd; }
+    .tab.active {
+      background: #fff;
+      border-bottom-color: #0078d4;
+      font-weight: 600;
+      color: #0078d4;
+    }
+
+    .panel { display: none; flex: 1; overflow: auto; padding: 12px 16px; background: #fff; }
+    .panel.active { display: block; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .toolbar label { margin-right: 4px; }
+
+    button, .btn {
+      font: inherit;
+      padding: 6px 14px;
+      border: 1px solid #8a8a8a;
+      border-radius: 2px;
+      background: #f4f4f4;
+      cursor: pointer;
+    }
+    button:hover { background: #eaeaea; }
+    button.primary {
+      background: #0078d4;
+      border-color: #006cbe;
+      color: #fff;
+    }
+    button.primary:hover { background: #106ebe; }
+    button.danger {
+      background: #d13438;
+      border-color: #a4262c;
+      color: #fff;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    select, input[type="text"] {
+      font: inherit;
+      padding: 5px 8px;
+      border: 1px solid #8a8a8a;
+      border-radius: 2px;
+      min-width: 120px;
+    }
+
+    table.data {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    table.data th, table.data td {
+      border: 1px solid #ddd;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    table.data th {
+      background: #f0f0f0;
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    table.data tr:nth-child(even) { background: #fafafa; }
+    table.data tr.selected { background: #cce4f7 !important; }
+    table.data tr:hover { background: #eef6fc; cursor: pointer; }
+    table.data input[type="checkbox"] { cursor: pointer; }
+
+    .split {
+      display: table;
+      width: 100%;
+      table-layout: fixed;
+    }
+    .split > div {
+      display: table-cell;
+      vertical-align: top;
+      padding-right: 12px;
+    }
+    .split > div:last-child { padding-right: 0; padding-left: 12px; border-left: 1px solid #e0e0e0; }
+    .col-left { width: 48%; }
+    .col-right { width: 52%; }
+
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .card h3 {
+      margin: 0;
+      padding: 8px 10px;
+      background: #f5f5f5;
+      border-bottom: 1px solid #ddd;
+      font-size: 13px;
+    }
+    .card .body { padding: 8px 10px; max-height: 280px; overflow: auto; }
+    .muted { color: #666; }
+    .mono { font-family: Consolas, "Courier New", monospace; font-size: 11px; word-break: break-all; }
+    .err-text { color: #d13438; }
+    .ok-text { color: #107c10; }
+
+    #logBox {
+      width: 100%;
+      height: 420px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      border: 1px solid #ccc;
+      padding: 8px;
+      background: #1e1e1e;
+      color: #d4d4d4;
+      white-space: pre-wrap;
+      overflow: auto;
+    }
+
+    .status-bar {
+      border-top: 1px solid #ccc;
+      background: #f0f0f0;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #333;
+    }
+
+    .mapping-input {
+      width: 100%;
+      min-width: 100px;
+    }
+    .mapping-input.path {
+      min-width: 160px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+    }
+    .exists-yes { color: #107c10; font-weight: 600; }
+    .exists-no { color: #d13438; font-weight: 600; }
+    .path-warn { color: #8a6914; font-size: 11px; }
+
+    .options-row label {
+      margin-right: 12px;
+      white-space: nowrap;
+    }
+    .hint {
+      background: #fff4ce;
+      border: 1px solid #e0d080;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+      border-radius: 3px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <h1>Share Folder Migration</h1>
+      <div class="meta">List · Export SMB+NTFS · Import with mapping (local only)</div>
+    </div>
+    <div class="meta" id="headerMeta">
+      <span id="computerLabel">—</span>
+      <span id="adminBadge" class="badge warn">Checking...</span>
+      <button type="button" id="btnRelaunchAdmin" class="btn-relaunch" onclick="relaunchAsAdmin()" style="display:none;" title="Close this window and restart elevated">Relaunch as Administrator</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tabBtnShares" onclick="showTab('shares')">Shares</button>
+    <button class="tab" id="tabBtnExport" onclick="showTab('export')">Export</button>
+    <button class="tab" id="tabBtnImport" onclick="showTab('import')">Import</button>
+    <button class="tab" id="tabBtnLog" onclick="showTab('log')">Log</button>
+  </div>
+
+  <!-- SHARES -->
+  <div class="panel active" id="panel-shares">
+    <div class="toolbar">
+      <button class="primary" onclick="refreshShares()">Refresh shares</button>
+      <button onclick="selectAllShares(true)">Select all</button>
+      <button onclick="selectAllShares(false)">Select none</button>
+      <span class="muted" id="shareCountLabel">0 shares</span>
+    </div>
+    <div class="split">
+      <div class="col-left">
+        <div class="card">
+          <h3>Local shares</h3>
+          <div class="body" style="max-height: none; padding: 0;">
+            <table class="data" id="shareTable">
+              <thead>
+                <tr>
+                  <th style="width:36px"><input type="checkbox" id="chkAllShares" onclick="toggleAllShares(this.checked)"></th>
+                  <th>Name</th>
+                  <th>Path</th>
+                  <th>Users</th>
+                </tr>
+              </thead>
+              <tbody id="shareTableBody">
+                <tr><td colspan="4" class="muted">Click Refresh shares to load.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-right">
+        <div class="card">
+          <h3>SMB permissions — <span id="detailShareName" class="muted">none selected</span></h3>
+          <div class="body" id="smbDetail"><span class="muted">Select a share.</span></div>
+        </div>
+        <div class="card">
+          <h3>NTFS permissions</h3>
+          <div class="body" id="ntfsDetail"><span class="muted">Select a share.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="panel" id="panel-export">
+    <div class="hint">
+      Exports selected shares (or all if none selected) including SMB share ACLs and NTFS ACLs (with SDDL).
+      Run as Administrator for complete results.
+    </div>
+    <div class="toolbar options-row">
+      <label><input type="checkbox" id="expIncludeSmb" checked> Include SMB</label>
+      <label><input type="checkbox" id="expIncludeNtfs" checked> Include NTFS</label>
+      <button class="primary" onclick="doExport()">Export JSON...</button>
+    </div>
+    <div class="card">
+      <h3>Preview (selected / all)</h3>
+      <div class="body">
+        <div id="exportPreview" class="muted">Refresh shares, then export. Selection from Shares tab is used.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORT -->
+  <div class="panel" id="panel-import">
+    <div class="hint">
+      Load a previously exported JSON. Map each source share to an <strong>existing</strong> local target share name, then apply.
+      <strong>Target path</strong> is editable (e.g. different drive on another host). Leave blank and Validate to fill from the share.
+      SMB uses the share name; NTFS uses the target path. Create the share (and folder) first — this tool does not create them.
+    </div>
+    <div class="toolbar options-row">
+      <button class="primary" onclick="loadImportJson()">Load JSON...</button>
+      <button onclick="autoMapSameNames()">Auto-map same names</button>
+      <label><input type="checkbox" id="impApplySmb" checked> Apply SMB</label>
+      <label><input type="checkbox" id="impApplyNtfs" checked> Apply NTFS</label>
+      <label>SMB mode
+        <select id="impSmbMode">
+          <option value="Replace" selected>Replace</option>
+          <option value="Merge">Merge</option>
+        </select>
+      </label>
+      <label>NTFS mode
+        <select id="impNtfsMode">
+          <option value="Replace" selected>Replace (SDDL)</option>
+          <option value="Merge">Merge (explicit ACEs)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="impDryRun" checked> Dry-run</label>
+      <button onclick="validateMappings()">Validate targets</button>
+      <button class="danger" onclick="applyImport()">Apply permissions</button>
+    </div>
+    <div class="card">
+      <h3>Mapping</h3>
+      <div class="body" style="max-height: none; padding: 0; overflow: auto;">
+        <table class="data" id="mapTable">
+          <thead>
+            <tr>
+              <th style="width:36px"><input type="checkbox" id="chkAllMaps" checked onclick="toggleAllMaps(this.checked)"></th>
+              <th>Source share</th>
+              <th>Source path</th>
+              <th>Target share name</th>
+              <th>Target path (NTFS)</th>
+              <th>Share / path</th>
+              <th>SMB ACEs</th>
+              <th>NTFS</th>
+            </tr>
+          </thead>
+          <tbody id="mapTableBody">
+            <tr><td colspan="8" class="muted">Load a JSON export to begin.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Last apply result</h3>
+      <div class="body mono" id="importResult"><span class="muted">No apply run yet.</span></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel" id="panel-log">
+    <div class="toolbar">
+      <button onclick="clearLog()">Clear log</button>
+      <button onclick="copyLog()">Copy log</button>
+    </div>
+    <div id="logBox"></div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Ready.</div>
+</div>
+
+<script language="JScript">
+// ----- Globals -----
+var gShares = [];       // array of share objects from Get-Shares
+var gSelectedIndex = -1;
+var gImportDoc = null;  // parsed export JSON
+var gMappings = [];     // mapping rows
+var gScriptDir = "";
+var gAppDir = "";
+var fso = new ActiveXObject("Scripting.FileSystemObject");
+var shell = new ActiveXObject("WScript.Shell");
+var isAdmin = false;
+
+// ----- Init -----
+window.onload = function () {
+  try {
+    var p = unescape(window.location.pathname);
+    // file:///C:/path/ShareMigration.hta or \C:\path\...
+    p = p.replace(/^file:\/\//i, "");
+    if (p.charAt(0) === "/" && p.charAt(2) === ":") p = p.substr(1);
+    p = p.replace(/\//g, "\\");
+    gAppDir = fso.GetParentFolderName(p);
+    gScriptDir = gAppDir + "\\scripts";
+  } catch (e) {
+    gAppDir = shell.CurrentDirectory;
+    gScriptDir = gAppDir + "\\scripts";
+  }
+
+  document.getElementById("computerLabel").innerText = shell.ExpandEnvironmentStrings("%COMPUTERNAME%");
+  checkAdmin();
+  log("App folder: " + gAppDir);
+  log("Scripts: " + gScriptDir);
+  setStatus("Ready. Click Refresh shares to begin.");
+};
+
+function checkAdmin() {
+  isAdmin = false;
+  try {
+    // net session succeeds only when elevated (classic local check)
+    var code = shell.Run("cmd.exe /c net session >nul 2>&1", 0, true);
+    isAdmin = (code === 0);
+  } catch (e) {
+    isAdmin = false;
+  }
+  if (!isAdmin) {
+    try {
+      // Fallback: High integrity level SID
+      var out = runPowerShell("([Security.Principal.WindowsIdentity]::GetCurrent()).Groups | ForEach-Object { $_.Value }");
+      isAdmin = /S-1-16-12288/i.test(out);
+    } catch (e2) {
+      isAdmin = false;
+    }
+  }
+  updateAdminBadge();
+}
+
+function updateAdminBadge() {
+  var badge = document.getElementById("adminBadge");
+  var btn = document.getElementById("btnRelaunchAdmin");
+  if (isAdmin) {
+    badge.className = "badge ok";
+    badge.innerText = "Administrator";
+    if (btn) btn.style.display = "none";
+  } else {
+    badge.className = "badge warn";
+    badge.innerText = "Not elevated — Run as administrator";
+    if (btn) btn.style.display = "inline-block";
+  }
+}
+
+function getHtaPath() {
+  try {
+    var p = unescape(window.location.pathname);
+    p = p.replace(/^file:\/\//i, "");
+    if (p.charAt(0) === "/" && p.charAt(2) === ":") p = p.substr(1);
+    p = p.replace(/\//g, "\\");
+    if (fso.FileExists(p)) return p;
+  } catch (e) {}
+  if (gAppDir) {
+    var fallback = gAppDir + "\\ShareMigration.hta";
+    if (fso.FileExists(fallback)) return fallback;
+  }
+  return "";
+}
+
+function relaunchAsAdmin() {
+  var hta = getHtaPath();
+  if (!hta) {
+    alert("Could not resolve ShareMigration.hta path.\nUse Run-AsAdmin.cmd instead.");
+    return;
+  }
+  try {
+    var app = new ActiveXObject("Shell.Application");
+    app.ShellExecute("mshta.exe", "\"" + hta + "\"", "", "runas", 1);
+    window.setTimeout(function () {
+      try { window.close(); } catch (e) {}
+    }, 400);
+  } catch (e2) {
+    alert("Elevation failed: " + e2.message + "\n\nUse Run-AsAdmin.cmd next to the HTA.");
+  }
+}
+
+// ----- UI helpers -----
+function showTab(name) {
+  var panels = ["shares", "export", "import", "log"];
+  for (var i = 0; i < panels.length; i++) {
+    var n = panels[i];
+    document.getElementById("panel-" + n).className = (n === name) ? "panel active" : "panel";
+    document.getElementById("tabBtn" + n.charAt(0).toUpperCase() + n.substr(1)).className = (n === name) ? "tab active" : "tab";
+  }
+  if (name === "export") updateExportPreview();
+}
+
+function setStatus(msg) {
+  document.getElementById("statusBar").innerText = msg;
+}
+
+function log(msg) {
+  var box = document.getElementById("logBox");
+  var ts = new Date().toLocaleString();
+  box.innerText += "[" + ts + "] " + msg + "\n";
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById("logBox").innerText = "";
+}
+
+function copyLog() {
+  try {
+    var text = document.getElementById("logBox").innerText;
+    shell.Run("cmd /c echo|set /p=\"" + text.replace(/"/g, "") + "\"|clip", 0, true);
+  } catch (e) {}
+  // Better clipboard via htmlfile
+  try {
+    var html = new ActiveXObject("htmlfile");
+    html.ParentWindow.clipboardData.setData("text", document.getElementById("logBox").innerText);
+    setStatus("Log copied to clipboard.");
+  } catch (e2) {
+    setStatus("Could not copy log: " + e2.message);
+  }
+}
+
+function escapeHtml(s) {
+  if (s === null || s === undefined) return "";
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function trim(s) {
+  return String(s).replace(/^\s+|\s+$/g, "");
+}
+
+function getTempFile(ext) {
+  var tmp = shell.ExpandEnvironmentStrings("%TEMP%");
+  var name = "ShareMig_" + new Date().getTime() + "_" + Math.floor(Math.random() * 10000) + ext;
+  return tmp + "\\" + name;
+}
+
+// ----- PowerShell runner -----
+// WScript.Shell.Run does not interpret ">" — always wrap redirects in cmd /c
+function runPowerShellFile(scriptPath, args) {
+  var outFile = getTempFile(".out.json");
+  var errFile = getTempFile(".err.txt");
+  var argStr = args || "";
+  var cmd = "cmd.exe /c powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\" " + argStr +
+    " >\"" + outFile + "\" 2>\"" + errFile + "\"";
+  log("PS: " + scriptPath + " " + argStr);
+  var code = shell.Run(cmd, 0, true);
+  var outText = "";
+  var errText = "";
+  try {
+    if (fso.FileExists(outFile)) {
+      var ts = fso.OpenTextFile(outFile, 1);
+      if (!ts.AtEndOfStream) outText = ts.ReadAll();
+      ts.Close();
+      fso.DeleteFile(outFile, true);
+    }
+  } catch (e) {}
+  try {
+    if (fso.FileExists(errFile)) {
+      var te = fso.OpenTextFile(errFile, 1);
+      if (!te.AtEndOfStream) errText = te.ReadAll();
+      te.Close();
+      fso.DeleteFile(errFile, true);
+    }
+  } catch (e2) {}
+  return { code: code, out: outText, err: errText };
+}
+
+function runPowerShell(command) {
+  var outFile = getTempFile(".out.txt");
+  var errFile = getTempFile(".err.txt");
+  // Encode command as base64 UTF-16LE so quoting/redirects stay reliable
+  var encoded = psEncodeCommand(command);
+  var cmd = "cmd.exe /c powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encoded +
+    " >\"" + outFile + "\" 2>\"" + errFile + "\"";
+  shell.Run(cmd, 0, true);
+  var outText = "";
+  try {
+    if (fso.FileExists(outFile)) {
+      var ts = fso.OpenTextFile(outFile, 1);
+      if (!ts.AtEndOfStream) outText = ts.ReadAll();
+      ts.Close();
+      fso.DeleteFile(outFile, true);
+    }
+  } catch (e) {}
+  try {
+    if (fso.FileExists(errFile)) fso.DeleteFile(errFile, true);
+  } catch (e2) {}
+  return outText;
+}
+
+function psEncodeCommand(command) {
+  // PowerShell -EncodedCommand expects Base64 of UTF-16LE
+  var stream = new ActiveXObject("ADODB.Stream");
+  stream.Type = 2;
+  stream.Charset = "unicode"; // UTF-16LE with BOM
+  stream.Open();
+  stream.WriteText(command);
+  stream.Position = 0;
+  stream.Type = 1; // binary
+  stream.Position = 2; // skip BOM
+  var bin = stream.Read();
+  stream.Close();
+  var xml = new ActiveXObject("Microsoft.XMLDOM");
+  var node = xml.createElement("b64");
+  node.dataType = "bin.base64";
+  node.nodeTypedValue = bin;
+  return String(node.text).replace(/\s+/g, "");
+}
+
+function parseJson(text) {
+  // JScript has no JSON.parse on old engines — use ActiveX or eval carefully
+  text = trim(text);
+  if (!text) throw new Error("Empty JSON response from PowerShell.");
+  // Strip BOM
+  if (text.charCodeAt(0) === 0xFEFF) text = text.substr(1);
+  try {
+    return eval("(" + text + ")");
+  } catch (e) {
+    throw new Error("JSON parse failed: " + e.message + "\n" + text.substr(0, 400));
+  }
+}
+
+function writeTextFile(path, content) {
+  // UTF-8 via ADODB
+  var stream = new ActiveXObject("ADODB.Stream");
+  stream.Type = 2; // text
+  stream.Charset = "UTF-8";
+  stream.Open();
+  stream.WriteText(content);
+  stream.SaveToFile(path, 2); // adSaveCreateOverWrite
+  stream.Close();
+}
+
+function readTextFile(path) {
+  var stream = new ActiveXObject("ADODB.Stream");
+  stream.Type = 2;
+  stream.Charset = "UTF-8";
+  stream.Open();
+  stream.LoadFromFile(path);
+  var t = stream.ReadText();
+  stream.Close();
+  if (t.charCodeAt(0) === 0xFEFF) t = t.substr(1);
+  return t;
+}
+
+function toJson(obj) {
+  return stringify(obj);
+}
+
+// Minimal JSON stringify for JScript
+function stringify(v) {
+  if (v === null) return "null";
+  var t = typeof v;
+  if (t === "number") return isFinite(v) ? String(v) : "null";
+  if (t === "boolean") return v ? "true" : "false";
+  if (t === "string") return quote(v);
+  if (t === "object") {
+    if (v instanceof Date) return quote(v.toISOString ? v.toISOString() : v.toString());
+    var i, k, parts = [];
+    if (isArray(v)) {
+      for (i = 0; i < v.length; i++) parts.push(stringify(v[i] === undefined ? null : v[i]));
+      return "[" + parts.join(",") + "]";
+    }
+    for (k in v) {
+      if (v.hasOwnProperty && !v.hasOwnProperty(k)) continue;
+      if (v[k] === undefined) continue;
+      parts.push(quote(k) + ":" + stringify(v[k]));
+    }
+    return "{" + parts.join(",") + "}";
+  }
+  return "null";
+}
+
+function quote(s) {
+  var esc = String(s)
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t");
+  return "\"" + esc + "\"";
+}
+
+function isArray(a) {
+  return a && typeof a.length === "number" && typeof a.splice === "function";
+}
+
+function ensureArray(x) {
+  if (!x) return [];
+  if (isArray(x)) return x;
+  return [x];
+}
+
+// ----- Shares -----
+function refreshShares() {
+  setStatus("Loading shares...");
+  log("Refreshing share list...");
+  var script = gScriptDir + "\\Get-Shares.ps1";
+  if (!fso.FileExists(script)) {
+    alert("Missing script: " + script);
+    setStatus("Script missing.");
+    return;
+  }
+  var r = runPowerShellFile(script, "");
+  if (r.err) log("STDERR: " + r.err);
+  try {
+    var data = parseJson(r.out);
+    if (data.errors && ensureArray(data.errors).length) {
+      log("Errors: " + ensureArray(data.errors).join("; "));
+    }
+    gShares = ensureArray(data.shares);
+    isAdmin = !!data.isAdmin;
+    updateAdminBadge();
+    renderShareTable();
+    setStatus("Loaded " + gShares.length + " share(s).");
+    log("Loaded " + gShares.length + " share(s) from " + (data.computerName || ""));
+  } catch (e) {
+    log("Failed to parse share data: " + e.message);
+    if (r.out) log("OUT: " + r.out.substr(0, 500));
+    alert("Failed to load shares.\n" + e.message);
+    setStatus("Load failed.");
+  }
+}
+
+function renderShareTable() {
+  var tbody = document.getElementById("shareTableBody");
+  if (!gShares.length) {
+    tbody.innerHTML = "<tr><td colspan=\"4\" class=\"muted\">No non-admin shares found.</td></tr>";
+    document.getElementById("shareCountLabel").innerText = "0 shares";
+    return;
+  }
+  var html = "";
+  for (var i = 0; i < gShares.length; i++) {
+    var s = gShares[i];
+    html += "<tr id=\"shareRow" + i + "\" onclick=\"selectShare(" + i + ", event)\">";
+    html += "<td><input type=\"checkbox\" class=\"shareChk\" data-idx=\"" + i + "\" onclick=\"event.cancelBubble=true;\"></td>";
+    html += "<td>" + escapeHtml(s.name) + "</td>";
+    html += "<td class=\"mono\">" + escapeHtml(s.path) + "</td>";
+    html += "<td>" + escapeHtml(String(s.currentUsers != null ? s.currentUsers : "")) + "</td>";
+    html += "</tr>";
+  }
+  tbody.innerHTML = html;
+  document.getElementById("shareCountLabel").innerText = gShares.length + " share(s)";
+  gSelectedIndex = -1;
+  document.getElementById("smbDetail").innerHTML = "<span class=\"muted\">Select a share.</span>";
+  document.getElementById("ntfsDetail").innerHTML = "<span class=\"muted\">Select a share.</span>";
+  document.getElementById("detailShareName").innerText = "none selected";
+  document.getElementById("detailShareName").className = "muted";
+}
+
+function selectShare(idx, evt) {
+  gSelectedIndex = idx;
+  for (var i = 0; i < gShares.length; i++) {
+    var row = document.getElementById("shareRow" + i);
+    if (row) row.className = (i === idx) ? "selected" : "";
+  }
+  var s = gShares[idx];
+  document.getElementById("detailShareName").innerText = s.name;
+  document.getElementById("detailShareName").className = "";
+  renderSmbDetail(s);
+  renderNtfsDetail(s);
+}
+
+function renderSmbDetail(s) {
+  var perms = ensureArray(s.smbPermissions);
+  if (!perms.length) {
+    document.getElementById("smbDetail").innerHTML = "<span class=\"muted\">No SMB permissions returned.</span>";
+    return;
+  }
+  var html = "<table class=\"data\"><thead><tr><th>Account</th><th>Right</th><th>Type</th></tr></thead><tbody>";
+  for (var i = 0; i < perms.length; i++) {
+    var p = perms[i];
+    if (p.error) {
+      html += "<tr><td colspan=\"3\" class=\"err-text\">" + escapeHtml(p.error) + "</td></tr>";
+    } else {
+      html += "<tr><td>" + escapeHtml(p.account) + "</td><td>" + escapeHtml(p.accessRight) +
+        "</td><td>" + escapeHtml(p.accessControlType) + "</td></tr>";
+    }
+  }
+  html += "</tbody></table>";
+  document.getElementById("smbDetail").innerHTML = html;
+}
+
+function renderNtfsDetail(s) {
+  if (s.ntfsError) {
+    document.getElementById("ntfsDetail").innerHTML = "<span class=\"err-text\">" + escapeHtml(s.ntfsError) + "</span>";
+    return;
+  }
+  var perms = ensureArray(s.ntfsPermissions);
+  var html = "";
+  if (s.ntfsSddl) {
+    html += "<div class=\"muted\" style=\"margin-bottom:6px\">SDDL:</div>";
+    html += "<div class=\"mono\" style=\"margin-bottom:10px\">" + escapeHtml(s.ntfsSddl) + "</div>";
+  }
+  if (!perms.length) {
+    html += "<span class=\"muted\">No NTFS ACEs returned.</span>";
+  } else {
+    html += "<table class=\"data\"><thead><tr><th>Account</th><th>Rights</th><th>Type</th><th>Inherit</th><th>Inherited?</th></tr></thead><tbody>";
+    for (var i = 0; i < perms.length; i++) {
+      var p = perms[i];
+      html += "<tr><td>" + escapeHtml(p.account) + "</td><td>" + escapeHtml(p.rights) +
+        "</td><td>" + escapeHtml(p.type) + "</td><td>" + escapeHtml(p.inheritance) +
+        "</td><td>" + (p.isInherited ? "Yes" : "No") + "</td></tr>";
+    }
+    html += "</tbody></table>";
+  }
+  document.getElementById("ntfsDetail").innerHTML = html;
+}
+
+function toggleAllShares(checked) {
+  var chks = document.getElementsByClassName("shareChk");
+  for (var i = 0; i < chks.length; i++) chks[i].checked = checked;
+}
+
+function selectAllShares(val) {
+  document.getElementById("chkAllShares").checked = val;
+  toggleAllShares(val);
+}
+
+function getSelectedShareNames() {
+  var names = [];
+  var chks = document.getElementsByClassName("shareChk");
+  for (var i = 0; i < chks.length; i++) {
+    if (chks[i].checked) {
+      var idx = parseInt(chks[i].getAttribute("data-idx"), 10);
+      if (gShares[idx]) names.push(gShares[idx].name);
+    }
+  }
+  return names;
+}
+
+function getSharesForExport() {
+  var names = getSelectedShareNames();
+  if (!names.length) return gShares.slice(0);
+  var out = [];
+  for (var i = 0; i < gShares.length; i++) {
+    for (var j = 0; j < names.length; j++) {
+      if (gShares[i].name === names[j]) { out.push(gShares[i]); break; }
+    }
+  }
+  return out;
+}
+
+// ----- Export -----
+function updateExportPreview() {
+  if (!gShares.length) {
+    document.getElementById("exportPreview").innerHTML = "<span class=\"muted\">No shares loaded. Refresh on Shares tab first.</span>";
+    return;
+  }
+  var list = getSharesForExport();
+  var html = "<p>Will export <strong>" + list.length + "</strong> share(s):</p><ul>";
+  for (var i = 0; i < list.length; i++) {
+    html += "<li><strong>" + escapeHtml(list[i].name) + "</strong> — " + escapeHtml(list[i].path) + "</li>";
+  }
+  html += "</ul>";
+  document.getElementById("exportPreview").innerHTML = html;
+}
+
+function doExport() {
+  if (!gShares.length) {
+    alert("Refresh shares first.");
+    return;
+  }
+  var includeSmb = document.getElementById("expIncludeSmb").checked;
+  var includeNtfs = document.getElementById("expIncludeNtfs").checked;
+  if (!includeSmb && !includeNtfs) {
+    alert("Select at least one of SMB or NTFS.");
+    return;
+  }
+
+  var selected = getSelectedShareNames();
+  var namesArg = selected.length ? selected.join(",") : "";
+
+  // Re-query with flags for fidelity
+  setStatus("Building export...");
+  var script = gScriptDir + "\\Get-Shares.ps1";
+  var args = "-IncludeSmb " + (includeSmb ? "true" : "false") +
+    " -IncludeNtfs " + (includeNtfs ? "true" : "false");
+  if (namesArg) {
+    args += " -Names \"" + namesArg.replace(/"/g, "") + "\"";
+  }
+  var r = runPowerShellFile(script, args);
+  if (r.err) log("STDERR: " + r.err);
+
+  var data;
+  try {
+    data = parseJson(r.out);
+  } catch (e) {
+    alert("Export failed: " + e.message);
+    setStatus("Export failed.");
+    return;
+  }
+
+  // Strip internal fields if needed; keep schema clean
+  var doc = {
+    exportedAt: data.exportedAt || new Date().toISOString(),
+    computerName: data.computerName || shell.ExpandEnvironmentStrings("%COMPUTERNAME%"),
+    version: 1,
+    shares: ensureArray(data.shares)
+  };
+
+  if (!includeSmb) {
+    for (var i = 0; i < doc.shares.length; i++) {
+      doc.shares[i].smbPermissions = [];
+    }
+  }
+  if (!includeNtfs) {
+    for (var j = 0; j < doc.shares.length; j++) {
+      doc.shares[j].ntfsPermissions = [];
+      doc.shares[j].ntfsSddl = null;
+    }
+  }
+
+  var jsonText = stringify(doc);
+  // pretty-ish: leave compact for HTA simplicity; user can format elsewhere
+
+  // Save via PowerShell SaveFileDialog (MSComDlg.CommonDialog is often unregistered)
+  var savePath = "";
+  try {
+    savePath = pickSavePath("share-permissions.json");
+  } catch (e2) {
+    log("Save dialog failed: " + e2.message);
+    savePath = gAppDir + "\\share-permissions.json";
+  }
+  if (!savePath) {
+    setStatus("Export cancelled.");
+    return;
+  }
+
+  try {
+    writeTextFile(savePath, jsonText);
+    log("Exported " + doc.shares.length + " share(s) to " + savePath);
+    setStatus("Exported to " + savePath);
+    alert("Exported " + doc.shares.length + " share(s) to:\n" + savePath);
+  } catch (e3) {
+    alert("Write failed: " + e3.message);
+    setStatus("Export write failed.");
+  }
+}
+
+function pickSavePath(defaultName) {
+  var outFile = getTempFile(".path.txt");
+  var ps =
+    "Add-Type -AssemblyName System.Windows.Forms; " +
+    "$d = New-Object System.Windows.Forms.SaveFileDialog; " +
+    "$d.Filter = 'JSON (*.json)|*.json|All (*.*)|*.*'; " +
+    "$d.FileName = '" + defaultName + "'; " +
+    "$d.Title = 'Export share permissions'; " +
+    "if ($d.ShowDialog() -eq 'OK') { Set-Content -LiteralPath '" + outFile.replace(/\\/g, "\\\\") + "' -Value $d.FileName -Encoding UTF8 }";
+  runPowerShell(ps);
+  if (!fso.FileExists(outFile)) return "";
+  var p = trim(readTextFile(outFile));
+  try { fso.DeleteFile(outFile, true); } catch (e) {}
+  return p;
+}
+
+function pickOpenPath() {
+  var outFile = getTempFile(".path.txt");
+  var ps =
+    "Add-Type -AssemblyName System.Windows.Forms; " +
+    "$d = New-Object System.Windows.Forms.OpenFileDialog; " +
+    "$d.Filter = 'JSON (*.json)|*.json|All (*.*)|*.*'; " +
+    "$d.Title = 'Import share permissions JSON'; " +
+    "if ($d.ShowDialog() -eq 'OK') { Set-Content -LiteralPath '" + outFile.replace(/\\/g, "\\\\") + "' -Value $d.FileName -Encoding UTF8 }";
+  runPowerShell(ps);
+  if (!fso.FileExists(outFile)) return "";
+  var p = trim(readTextFile(outFile));
+  try { fso.DeleteFile(outFile, true); } catch (e) {}
+  return p;
+}
+
+// ----- Import -----
+function loadImportJson() {
+  var path = pickOpenPath();
+  if (!path) {
+    setStatus("Load cancelled.");
+    return;
+  }
+  try {
+    var text = readTextFile(path);
+    gImportDoc = parseJson(text);
+    var shares = ensureArray(gImportDoc.shares);
+    gMappings = [];
+    for (var i = 0; i < shares.length; i++) {
+      var s = shares[i];
+      gMappings.push({
+        selected: true,
+        sourceName: s.name,
+        sourcePath: s.path,
+        targetName: s.name,
+        targetPath: "",
+        sharePath: "",
+        exists: null,
+        pathExists: null,
+        pathMatchesShare: null,
+        smbCount: ensureArray(s.smbPermissions).length,
+        hasNtfs: !!(s.ntfsSddl || ensureArray(s.ntfsPermissions).length),
+        smbPermissions: ensureArray(s.smbPermissions),
+        ntfsSddl: s.ntfsSddl || null,
+        ntfsPermissions: ensureArray(s.ntfsPermissions)
+      });
+    }
+    renderMapTable();
+    log("Loaded import JSON: " + path + " (" + gMappings.length + " shares)");
+    setStatus("Loaded " + gMappings.length + " share(s) from JSON.");
+    validateMappings();
+  } catch (e) {
+    alert("Failed to load JSON:\n" + e.message);
+    log("Import load error: " + e.message);
+    setStatus("Load failed.");
+  }
+}
+
+function renderMapTable() {
+  var tbody = document.getElementById("mapTableBody");
+  if (!gMappings.length) {
+    tbody.innerHTML = "<tr><td colspan=\"8\" class=\"muted\">Load a JSON export to begin.</td></tr>";
+    return;
+  }
+  var html = "";
+  for (var i = 0; i < gMappings.length; i++) {
+    var m = gMappings[i];
+    var statusHtml = formatMapStatus(m);
+    html += "<tr>";
+    html += "<td><input type=\"checkbox\" class=\"mapChk\" data-idx=\"" + i + "\" " + (m.selected ? "checked" : "") +
+      " onclick=\"onMapSelect(" + i + ", this.checked)\"></td>";
+    html += "<td>" + escapeHtml(m.sourceName) + "</td>";
+    html += "<td class=\"mono\">" + escapeHtml(m.sourcePath) + "</td>";
+    html += "<td><input type=\"text\" class=\"mapping-input\" id=\"tgtName" + i + "\" value=\"" +
+      escapeHtml(m.targetName) + "\" onchange=\"onTargetNameChange(" + i + ", this.value)\"></td>";
+    html += "<td><input type=\"text\" class=\"mapping-input path\" id=\"tgtPath" + i + "\" value=\"" +
+      escapeHtml(m.targetPath || "") + "\" placeholder=\"(from share on Validate)\" " +
+      "onchange=\"onTargetPathChange(" + i + ", this.value)\"></td>";
+    html += "<td id=\"tgtExists" + i + "\">" + statusHtml + "</td>";
+    html += "<td>" + m.smbCount + "</td>";
+    html += "<td>" + (m.hasNtfs ? "Yes" : "No") + "</td>";
+    html += "</tr>";
+  }
+  tbody.innerHTML = html;
+}
+
+function formatMapStatus(m) {
+  if (m.exists === null && m.pathExists === null) {
+    return "<span class=\"muted\">—</span>";
+  }
+  var parts = [];
+  if (m.exists === true) parts.push("<span class=\"exists-yes\">Share OK</span>");
+  else if (m.exists === false) parts.push("<span class=\"exists-no\">Share missing</span>");
+  if (m.pathExists === true) parts.push("<span class=\"exists-yes\">Path OK</span>");
+  else if (m.pathExists === false) parts.push("<span class=\"exists-no\">Path missing</span>");
+  if (m.exists === true && m.pathMatchesShare === false && m.targetPath) {
+    parts.push("<div class=\"path-warn\">NTFS path ≠ share path" +
+      (m.sharePath ? " (" + escapeHtml(m.sharePath) + ")" : "") + "</div>");
+  }
+  return parts.length ? parts.join("<br>") : "<span class=\"muted\">—</span>";
+}
+
+function onMapSelect(idx, checked) {
+  gMappings[idx].selected = checked;
+}
+
+function onTargetNameChange(idx, val) {
+  gMappings[idx].targetName = trim(val);
+  gMappings[idx].exists = null;
+  gMappings[idx].pathExists = null;
+  gMappings[idx].pathMatchesShare = null;
+  gMappings[idx].sharePath = "";
+  // keep typed targetPath; user may only be renaming the share
+  document.getElementById("tgtExists" + idx).innerHTML = "<span class=\"muted\">—</span>";
+}
+
+function onTargetPathChange(idx, val) {
+  gMappings[idx].targetPath = trim(val);
+  gMappings[idx].pathExists = null;
+  gMappings[idx].pathMatchesShare = null;
+  document.getElementById("tgtExists" + idx).innerHTML = "<span class=\"muted\">—</span>";
+}
+
+function syncMappingInputsFromDom() {
+  for (var i = 0; i < gMappings.length; i++) {
+    var nameEl = document.getElementById("tgtName" + i);
+    var pathEl = document.getElementById("tgtPath" + i);
+    if (nameEl) gMappings[i].targetName = trim(nameEl.value);
+    if (pathEl) gMappings[i].targetPath = trim(pathEl.value);
+  }
+}
+
+function toggleAllMaps(checked) {
+  for (var i = 0; i < gMappings.length; i++) {
+    gMappings[i].selected = checked;
+  }
+  var chks = document.getElementsByClassName("mapChk");
+  for (var j = 0; j < chks.length; j++) chks[j].checked = checked;
+}
+
+function autoMapSameNames() {
+  for (var i = 0; i < gMappings.length; i++) {
+    gMappings[i].targetName = gMappings[i].sourceName;
+    var el = document.getElementById("tgtName" + i);
+    if (el) el.value = gMappings[i].sourceName;
+  }
+  validateMappings();
+}
+
+function validateMappings() {
+  if (!gMappings.length) {
+    alert("Load JSON first.");
+    return;
+  }
+  syncMappingInputsFromDom();
+  setStatus("Validating target shares and paths...");
+
+  var rows = [];
+  for (var i = 0; i < gMappings.length; i++) {
+    rows.push({
+      name: gMappings[i].targetName,
+      path: gMappings[i].targetPath || ""
+    });
+  }
+  var payload = { rows: rows };
+  var tmpIn = getTempFile(".names.json");
+  var tmpOut = getTempFile(".val.json");
+  writeTextFile(tmpIn, stringify(payload));
+
+  var ps =
+    "$j = Get-Content -LiteralPath '" + tmpIn.replace(/\\/g, "\\\\") + "' -Raw -Encoding UTF8 | ConvertFrom-Json; " +
+    "$list = @(); foreach ($r in @($j.rows)) { " +
+    "  $name = [string]$r.name; $userPath = [string]$r.path; " +
+    "  $o = [ordered]@{ name = $name; exists = $false; sharePath = $null; path = $null; pathExists = $false; pathMatchesShare = $null }; " +
+    "  try { $s = Get-SmbShare -Name $name -ErrorAction Stop; $o.exists = $true; $o.sharePath = $s.Path } catch {}; " +
+    "  if ([string]::IsNullOrWhiteSpace($userPath)) { $o.path = $o.sharePath } else { $o.path = $userPath.Trim() }; " +
+    "  if ($o.path) { $o.pathExists = [bool](Test-Path -LiteralPath $o.path) }; " +
+    "  if ($o.exists -and $o.path -and $o.sharePath) { " +
+    "    $o.pathMatchesShare = ($o.path.TrimEnd('\\') -ieq $o.sharePath.TrimEnd('\\')) " +
+    "  }; " +
+    "  $list += $o " +
+    "}; " +
+    "[ordered]@{ results = $list } | ConvertTo-Json -Depth 5 -Compress | " +
+    "Set-Content -LiteralPath '" + tmpOut.replace(/\\/g, "\\\\") + "' -Encoding UTF8";
+
+  runPowerShell(ps);
+  try {
+    if (!fso.FileExists(tmpOut)) throw new Error("Validation produced no output.");
+    var data = parseJson(readTextFile(tmpOut));
+    var results = ensureArray(data.results);
+    for (var k = 0; k < gMappings.length && k < results.length; k++) {
+      gMappings[k].exists = !!results[k].exists;
+      gMappings[k].sharePath = results[k].sharePath || "";
+      gMappings[k].targetPath = results[k].path || gMappings[k].targetPath || "";
+      gMappings[k].pathExists = (results[k].pathExists === true || results[k].pathExists === "True");
+      if (results[k].pathMatchesShare === null || results[k].pathMatchesShare === undefined || results[k].pathMatchesShare === "") {
+        gMappings[k].pathMatchesShare = null;
+      } else {
+        gMappings[k].pathMatchesShare = (results[k].pathMatchesShare === true || results[k].pathMatchesShare === "True");
+      }
+    }
+    renderMapTable();
+    var missingShare = 0;
+    var missingPath = 0;
+    var mismatch = 0;
+    for (var m = 0; m < gMappings.length; m++) {
+      if (!gMappings[m].selected) continue;
+      if (!gMappings[m].exists) missingShare++;
+      if (!gMappings[m].pathExists) missingPath++;
+      if (gMappings[m].pathMatchesShare === false) mismatch++;
+    }
+    setStatus("Validation done. Missing share: " + missingShare + ", missing path: " + missingPath +
+      (mismatch ? ", path≠share: " + mismatch : "") + ".");
+    log("Validated mappings. missingShare=" + missingShare + " missingPath=" + missingPath + " pathMismatch=" + mismatch);
+  } catch (e) {
+    alert("Validate failed: " + e.message);
+    setStatus("Validate failed.");
+    log("Validate error: " + e.message);
+  }
+  try { if (fso.FileExists(tmpIn)) fso.DeleteFile(tmpIn, true); } catch (e2) {}
+  try { if (fso.FileExists(tmpOut)) fso.DeleteFile(tmpOut, true); } catch (e3) {}
+}
+
+function applyImport() {
+  if (!gMappings.length) {
+    alert("Load JSON first.");
+    return;
+  }
+  var applySmb = document.getElementById("impApplySmb").checked;
+  var applyNtfs = document.getElementById("impApplyNtfs").checked;
+  var dryRun = document.getElementById("impDryRun").checked;
+  var smbMode = document.getElementById("impSmbMode").value;
+  var ntfsMode = document.getElementById("impNtfsMode").value;
+
+  if (!applySmb && !applyNtfs) {
+    alert("Enable Apply SMB and/or Apply NTFS.");
+    return;
+  }
+
+  syncMappingInputsFromDom();
+
+  var maps = [];
+  var pathMismatchCount = 0;
+  for (var i = 0; i < gMappings.length; i++) {
+    var m = gMappings[i];
+    if (!m.selected) continue;
+    maps.push({
+      sourceName: m.sourceName,
+      targetName: m.targetName,
+      targetPath: m.targetPath || "",
+      smbPermissions: m.smbPermissions,
+      ntfsSddl: m.ntfsSddl,
+      ntfsPermissions: m.ntfsPermissions
+    });
+    if (m.pathMatchesShare === false) pathMismatchCount++;
+  }
+  if (!maps.length) {
+    alert("Select at least one mapping row.");
+    return;
+  }
+
+  var msg = (dryRun ? "Dry-run: " : "APPLY: ") +
+    "Process " + maps.length + " share(s).\nSMB: " + (applySmb ? smbMode : "off") +
+    "\nNTFS: " + (applyNtfs ? ntfsMode : "off") +
+    (pathMismatchCount ? "\n\nNote: " + pathMismatchCount + " row(s) have NTFS path different from the share path." : "") +
+    (dryRun ? "" : "\n\nThis will change permissions on the target shares/folders.");
+  if (!confirm(msg)) return;
+
+  if (!dryRun && !isAdmin) {
+    if (!confirm("Not running as Administrator. Apply will likely fail. Continue anyway?")) return;
+  }
+
+  var payload = {
+    dryRun: dryRun,
+    smbMode: smbMode,
+    ntfsMode: ntfsMode,
+    applySmb: applySmb,
+    applyNtfs: applyNtfs,
+    mappings: maps
+  };
+
+  var tmpIn = getTempFile(".payload.json");
+  writeTextFile(tmpIn, stringify(payload));
+  log("Apply payload written: " + tmpIn);
+
+  setStatus(dryRun ? "Running dry-run..." : "Applying permissions...");
+  var script = gScriptDir + "\\Set-SharePermissions.ps1";
+  if (!fso.FileExists(script)) {
+    alert("Missing script: " + script);
+    return;
+  }
+  var r = runPowerShellFile(script, "-PayloadPath \"" + tmpIn + "\"");
+  if (r.err) log("STDERR: " + r.err);
+
+  try {
+    var report = parseJson(r.out);
+    showImportResult(report);
+    log("Apply finished. success=" + report.success);
+    setStatus(report.success ? (dryRun ? "Dry-run completed." : "Apply completed.") : "Apply completed with errors.");
+    if (!dryRun) {
+      // refresh exists paths
+      validateMappings();
+    }
+  } catch (e) {
+    document.getElementById("importResult").innerHTML = "<span class=\"err-text\">" + escapeHtml(e.message) +
+      "</span><pre class=\"mono\">" + escapeHtml(r.out || "") + "\n" + escapeHtml(r.err || "") + "</pre>";
+    log("Apply parse error: " + e.message);
+    setStatus("Apply failed.");
+  }
+  try { if (fso.FileExists(tmpIn)) fso.DeleteFile(tmpIn, true); } catch (e2) {}
+}
+
+function showImportResult(report) {
+  var html = "";
+  html += "<div>success: <strong class=\"" + (report.success ? "ok-text" : "err-text") + "\">" +
+    report.success + "</strong> | dryRun: " + report.dryRun +
+    " | smbMode: " + escapeHtml(report.smbMode) + " | ntfsMode: " + escapeHtml(report.ntfsMode) + "</div>";
+  if (report.errors && ensureArray(report.errors).length) {
+    html += "<div class=\"err-text\">" + escapeHtml(ensureArray(report.errors).join("; ")) + "</div>";
+  }
+  var results = ensureArray(report.results);
+  html += "<table class=\"data\" style=\"margin-top:8px\"><thead><tr>" +
+    "<th>Source</th><th>Target</th><th>Path</th><th>OK</th><th>Actions / Errors</th></tr></thead><tbody>";
+  for (var i = 0; i < results.length; i++) {
+    var e = results[i];
+    var details = [];
+    var actions = ensureArray(e.actions);
+    var warnings = ensureArray(e.warnings);
+    var errors = ensureArray(e.errors);
+    var d;
+    for (d = 0; d < actions.length; d++) details.push(actions[d]);
+    for (d = 0; d < warnings.length; d++) details.push("WARN: " + warnings[d]);
+    for (d = 0; d < errors.length; d++) details.push("ERR: " + errors[d]);
+    html += "<tr>";
+    html += "<td>" + escapeHtml(e.sourceName) + "</td>";
+    html += "<td>" + escapeHtml(e.targetName) + "</td>";
+    html += "<td class=\"mono\">" + escapeHtml(e.targetPath || "") + "</td>";
+    html += "<td class=\"" + (e.ok ? "ok-text" : "err-text") + "\">" + (e.ok ? "Yes" : "No") + "</td>";
+    html += "<td class=\"mono\">" + escapeHtml(details.join(" | ")) + "</td>";
+    html += "</tr>";
+  }
+  html += "</tbody></table>";
+  document.getElementById("importResult").innerHTML = html;
+  showTab("import");
+}
+</script>
+</body>
+</html>
